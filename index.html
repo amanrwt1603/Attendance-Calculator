@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AttendIQ — Attendance Crisis Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #060612;
+      --glass: rgba(255,255,255,0.04);
+      --glass-border: rgba(255,255,255,0.08);
+      --text: #f0f0ff;
+      --muted: rgba(200,200,230,0.45);
+      --dim: rgba(200,200,230,0.2);
+      --pink: #ff6b9d;
+      --violet: #c77dff;
+      --cyan: #00f5d4;
+      --gold: #ffd60a;
+      --font: 'Outfit', sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+      --radius: 20px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      font-family: var(--font);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated blobs */
+    .bg-scene {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+    }
+    .blob {
+      position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.16;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+    .blob-1 { width:600px;height:600px;background:radial-gradient(circle,#7b2fff,#c77dff);top:-180px;left:-180px;animation-duration:20s; }
+    .blob-2 { width:500px;height:500px;background:radial-gradient(circle,#ff6b9d,#ff9500);bottom:-100px;right:-100px;animation-duration:16s;animation-delay:-5s; }
+    .blob-3 { width:340px;height:340px;background:radial-gradient(circle,#00f5d4,#0055ff);top:40%;left:55%;animation-duration:22s;animation-delay:-10s; }
+
+    @keyframes drift {
+      0%   { transform:translate(0,0) scale(1); }
+      33%  { transform:translate(40px,-50px) scale(1.05); }
+      66%  { transform:translate(-30px,40px) scale(0.97); }
+      100% { transform:translate(20px,-20px) scale(1.03); }
+    }
+
+    /* Dot grid */
+    .bg-scene::before {
+      content:'';position:absolute;inset:0;
+      background-image:radial-gradient(rgba(255,255,255,0.07) 1px,transparent 1px);
+      background-size:28px 28px;
+    }
+
+    /* Page layout */
+    .page {
+      position:relative;z-index:1;
+      max-width:680px;margin:0 auto;
+      padding:60px 20px 100px;
+    }
+
+    /* Header */
+    .header { text-align:center;margin-bottom:52px;animation:riseIn 0.7s cubic-bezier(0.22,1,0.36,1) both; }
+
+    .logo-pill {
+      display:inline-flex;align-items:center;gap:8px;
+      background:var(--glass);border:1px solid var(--glass-border);
+      backdrop-filter:blur(20px);padding:8px 18px;border-radius:100px;
+      font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;
+      color:var(--muted);margin-bottom:28px;
+    }
+    .logo-dot {
+      width:8px;height:8px;background:var(--pink);border-radius:50%;
+      box-shadow:0 0 10px var(--pink);animation:pulse 2s ease infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+    h1 { font-size:clamp(44px,10vw,76px);font-weight:900;line-height:1;letter-spacing:-2.5px;margin-bottom:16px; }
+    .h1-line1 { display:block;color:var(--text); }
+    .h1-line2 {
+      display:block;
+      background:linear-gradient(135deg,var(--pink) 0%,var(--violet) 50%,var(--cyan) 100%);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+      background-clip:text;background-size:200% 200%;
+      animation:gradShift 4s ease infinite;
+    }
+    @keyframes gradShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+
+    .tagline { color:var(--muted);font-size:15px;font-weight:400;letter-spacing:0.3px; }
+
+    /* Glass card */
+    .glass-card {
+      background:var(--glass);border:1px solid var(--glass-border);
+      backdrop-filter:blur(40px);-webkit-backdrop-filter:blur(40px);
+      border-radius:var(--radius);padding:36px;margin-bottom:20px;
+      position:relative;overflow:hidden;
+      transition:border-color 0.3s;
+      animation:riseIn 0.6s cubic-bezier(0.22,1,0.36,1) both;
+    }
+    .glass-card:nth-child(1){animation-delay:0.15s}
+    .glass-card:nth-child(2){animation-delay:0.25s}
+    .glass-card:hover{border-color:rgba(255,255,255,0.14)}
+    .glass-card::before {
+      content:'';position:absolute;top:0;left:10%;right:10%;height:1px;
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,0.22),transparent);
+    }
+
+    .section-label {
+      font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;
+      color:var(--muted);margin-bottom:28px;
+      display:flex;align-items:center;gap:12px;
+    }
+    .section-label::after { content:'';flex:1;height:1px;background:var(--glass-border); }
+
+    /* Inputs */
+    .input-row { display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px; }
+    @media(max-width:500px){.input-row{grid-template-columns:1fr}}
+
+    .field-wrap { display:flex;flex-direction:column;gap:10px; }
+    .field-label {
+      font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;
+      color:var(--muted);display:flex;align-items:center;gap:6px;
+    }
+
+    input[type="number"] {
+      width:100%;background:rgba(0,0,0,0.35);
+      border:1.5px solid rgba(255,255,255,0.09);
+      color:var(--text);font-family:var(--mono);font-size:22px;font-weight:700;
+      padding:16px 20px;border-radius:14px;outline:none;
+      transition:border-color 0.25s,box-shadow 0.25s,background 0.25s;
+      -moz-appearance:textfield;letter-spacing:1px;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none}
+    input[type="number"]::placeholder{color:rgba(255,255,255,0.15);font-size:16px}
+    input[type="number"]:focus {
+      border-color:var(--violet);background:rgba(199,125,255,0.07);
+      box-shadow:0 0 0 4px rgba(199,125,255,0.12),inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+    input.error { border-color:var(--pink)!important;animation:shake 0.4s ease; }
+    @keyframes shake {
+      0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)}
+      40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)}
+    }
+
+    /* Threshold chips */
+    .threshold-chips { display:flex;gap:10px;flex-wrap:wrap; }
+    .chip {
+      background:rgba(0,0,0,0.3);border:1.5px solid rgba(255,255,255,0.09);
+      color:var(--muted);font-family:var(--mono);font-size:13px;font-weight:700;
+      padding:10px 20px;border-radius:100px;cursor:pointer;
+      transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+      letter-spacing:1px;user-select:none;
+    }
+    .chip:hover{transform:translateY(-2px);border-color:rgba(255,255,255,0.2);color:var(--text)}
+    .chip.active {
+      background:linear-gradient(135deg,rgba(199,125,255,0.25),rgba(255,107,157,0.2));
+      border-color:var(--violet);color:var(--text);
+      box-shadow:0 0 20px rgba(199,125,255,0.2),inset 0 1px 0 rgba(255,255,255,0.1);
+      transform:translateY(-2px);
+    }
+
+    /* Calc button */
+    .btn-calc {
+      width:100%;position:relative;
+      background:linear-gradient(135deg,#c77dff,#ff6b9d);
+      border:none;color:#fff;font-family:var(--font);font-size:16px;font-weight:800;
+      letter-spacing:1px;padding:20px 32px;border-radius:14px;cursor:pointer;overflow:hidden;
+      transition:transform 0.2s cubic-bezier(0.34,1.56,0.64,1),box-shadow 0.25s;
+      margin-top:8px;
+    }
+    .btn-calc::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.15),transparent)}
+    .btn-calc::after {
+      content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2),transparent);
+      transform:skewX(-20deg);transition:left 0.5s ease;
+    }
+    .btn-calc:hover::after{left:150%}
+    .btn-calc:hover{transform:translateY(-3px) scale(1.01);box-shadow:0 12px 40px rgba(199,125,255,0.45),0 4px 16px rgba(255,107,157,0.3)}
+    .btn-calc:active{transform:translateY(-1px) scale(0.99)}
+
+    .btn-inner{position:relative;display:flex;align-items:center;justify-content:center;gap:10px}
+    .btn-arrow{font-size:20px;transition:transform 0.2s}
+    .btn-calc:hover .btn-arrow{transform:translateX(4px)}
+
+    /* Results */
+    #results { display:none;animation:riseIn 0.5s cubic-bezier(0.22,1,0.36,1) both; }
+
+    @keyframes riseIn {
+      from{opacity:0;transform:translateY(28px)}
+      to{opacity:1;transform:translateY(0)}
+    }
+
+    /* Score hero */
+    .score-hero {
+      display:flex;align-items:flex-end;justify-content:space-between;
+      margin-bottom:28px;gap:16px;flex-wrap:wrap;
+    }
+    .score-number {
+      font-family:var(--mono);font-size:clamp(64px,18vw,108px);font-weight:700;
+      line-height:1;transition:color 0.5s;letter-spacing:-3px;
+    }
+    .score-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding-bottom:10px}
+
+    .verdict-badge {
+      display:inline-flex;align-items:center;gap:8px;
+      font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+      padding:8px 18px;border-radius:100px;border:1.5px solid;transition:all 0.5s;
+    }
+    .gap-note{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:1px}
+
+    /* Arc */
+    .arc-wrap{display:flex;justify-content:center;margin:4px 0 28px}
+    .arc-svg{overflow:visible}
+    .arc-track{fill:none;stroke:rgba(255,255,255,0.06);stroke-width:10;stroke-linecap:round}
+    .arc-fill{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(0.4,0,0.2,1),stroke 0.5s;filter:drop-shadow(0 0 8px currentColor)}
+    .arc-threshold{fill:none;stroke:var(--gold);stroke-width:3;opacity:0.8}
+    .arc-center-pct{font-family:var(--mono);font-size:28px;font-weight:700;fill:var(--text)}
+    .arc-center-label{font-family:var(--font);font-size:11px;fill:rgba(200,200,230,0.45);letter-spacing:2px;text-transform:uppercase}
+    .arc-threshold-label{font-family:var(--mono);font-size:9px;fill:var(--gold)}
+
+    /* Stats */
+    .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+    @media(max-width:480px){.stats-row{grid-template-columns:1fr 1fr}}
+
+    .stat-tile {
+      background:rgba(0,0,0,0.3);border:1px solid var(--glass-border);
+      border-radius:16px;padding:18px 16px;text-align:center;
+      transition:transform 0.2s,border-color 0.2s;position:relative;overflow:hidden;
+    }
+    .stat-tile:hover{transform:translateY(-3px);border-color:rgba(255,255,255,0.15)}
+    .stat-tile::before {
+      content:'';position:absolute;top:0;left:20%;right:20%;height:1px;
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent);
+    }
+    .stat-emoji{font-size:22px;margin-bottom:8px;display:block}
+    .stat-num{font-family:var(--mono);font-size:28px;font-weight:700;display:block;margin-bottom:4px;transition:color 0.5s}
+    .stat-lbl{font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+
+    /* Info panel */
+    .info-panel {
+      border-radius:16px;padding:22px 24px;border:1px solid;
+      position:relative;overflow:hidden;transition:all 0.5s;margin-bottom:20px;
+    }
+    .info-title{font-size:15px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+    .info-body{font-size:14px;line-height:1.75;color:rgba(240,240,255,0.75)}
+    .info-body strong{color:var(--text);font-weight:700}
+    .highlight-num {
+      font-family:var(--mono);font-size:18px;font-weight:700;
+      display:inline-block;padding:2px 10px;border-radius:6px;margin:0 2px;
+    }
+
+    .tip-pill {
+      display:inline-flex;align-items:center;gap:6px;
+      background:rgba(255,255,255,0.05);border:1px solid var(--glass-border);
+      border-radius:100px;font-size:12px;color:var(--muted);padding:6px 14px;margin-top:12px;
+    }
+
+    /* Reset btn */
+    .btn-reset {
+      width:100%;background:rgba(255,255,255,0.04);
+      border:1.5px solid rgba(255,255,255,0.08);
+      color:var(--muted);font-family:var(--font);font-size:14px;font-weight:600;
+      letter-spacing:1px;padding:15px;border-radius:14px;cursor:pointer;transition:all 0.2s;
+    }
+    .btn-reset:hover{background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.15);color:var(--text)}
+
+    footer {
+      text-align:center;margin-top:48px;font-size:12px;
+      color:var(--dim);letter-spacing:1.5px;
+      animation:riseIn 0.5s 0.6s ease both;
+    }
+    footer span{color:var(--pink)}
+  </style>
+</head>
+<body>
+
+<div class="bg-scene">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="page">
+
+  <header class="header">
+    <div class="logo-pill"><div class="logo-dot"></div>AttendIQ</div>
+    <h1>
+      <span class="h1-line1">Know Your</span>
+      <span class="h1-line2">Attendance</span>
+    </h1>
+    <p class="tagline">Calculate your crisis — before it calculates you 🎓</p>
+  </header>
+
+  <!-- Input Card -->
+  <div class="glass-card">
+    <div class="section-label">📊 Enter Details</div>
+
+    <div class="input-row">
+      <div class="field-wrap">
+        <div class="field-label">🏫 Total Classes</div>
+        <input type="number" id="total" placeholder="60" min="0"/>
+      </div>
+      <div class="field-wrap">
+        <div class="field-label">✅ Attended</div>
+        <input type="number" id="attended" placeholder="45" min="0"/>
+      </div>
+    </div>
+
+    <div class="section-label">🎯 Required Attendance</div>
+    <div class="threshold-chips" style="margin-bottom:28px">
+      <div class="chip" onclick="setThreshold(this,75)">75%</div>
+      <div class="chip active" onclick="setThreshold(this,80)">80%</div>
+      <div class="chip" onclick="setThreshold(this,85)">85%</div>
+      <div class="chip" onclick="setThreshold(this,90)">90%</div>
+    </div>
+
+    <button class="btn-calc" onclick="calculate()">
+      <div class="btn-inner">
+        <span>Calculate Now</span>
+        <span class="btn-arrow">→</span>
+      </div>
+    </button>
+  </div>
+
+  <!-- Results Card -->
+  <div class="glass-card" id="results">
+    <div class="section-label">📈 Your Results</div>
+
+    <div class="score-hero">
+      <div class="score-number" id="score-num">0%</div>
+      <div class="score-right">
+        <div class="verdict-badge" id="verdict-badge">
+          <span id="verdict-icon">—</span>
+          <span id="verdict-text">—</span>
+        </div>
+        <div class="gap-note" id="gap-note"></div>
+      </div>
+    </div>
+
+    <!-- Arc Gauge -->
+    <div class="arc-wrap">
+      <svg class="arc-svg" width="260" height="150" viewBox="0 0 260 150">
+        <path class="arc-track" id="arc-track" d=""/>
+        <path class="arc-threshold" id="arc-threshold" d=""/>
+        <path class="arc-fill" id="arc-fill" d="" stroke-dasharray="0 1000" stroke-dashoffset="0"/>
+        <text class="arc-center-pct" id="arc-pct" x="130" y="118" text-anchor="middle">0%</text>
+        <text class="arc-center-label" x="130" y="138" text-anchor="middle">ATTENDANCE</text>
+        <text class="arc-threshold-label" id="arc-thresh-lbl" x="0" y="0" text-anchor="middle"></text>
+      </svg>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-tile">
+        <span class="stat-emoji">📅</span>
+        <span class="stat-num" id="s-total">—</span>
+        <span class="stat-lbl">Total</span>
+      </div>
+      <div class="stat-tile">
+        <span class="stat-emoji">🟢</span>
+        <span class="stat-num" id="s-attended" style="color:#00f5d4">—</span>
+        <span class="stat-lbl">Present</span>
+      </div>
+      <div class="stat-tile">
+        <span class="stat-emoji">🔴</span>
+        <span class="stat-num" id="s-missed" style="color:#ff6b9d">—</span>
+        <span class="stat-lbl">Absent</span>
+      </div>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel" id="info-panel">
+      <div class="info-title" id="info-title">—</div>
+      <div class="info-body" id="info-body">—</div>
+      <div class="tip-pill" id="tip-pill"></div>
+    </div>
+
+    <button class="btn-reset" onclick="resetAll()">↺ &nbsp;Start Over</button>
+  </div>
+
+  <footer>Built with <span>♥</span> for students &nbsp;·&nbsp; No data stored &nbsp;·&nbsp; Open source ready</footer>
+</div>
+
+<script>
+  let threshold = 80;
+
+  function setThreshold(el, val) {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    threshold = val;
+  }
+
+  function polarToXY(cx, cy, r, angleDeg) {
+    const rad = (angleDeg - 90) * Math.PI / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+
+  function arcPath(cx, cy, r, startDeg, endDeg) {
+    const s = polarToXY(cx, cy, r, startDeg);
+    const e = polarToXY(cx, cy, r, endDeg);
+    const large = (endDeg - startDeg) > 180 ? 1 : 0;
+    return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`;
+  }
+
+  function setupArc(pct, thresh) {
+    const cx = 130, cy = 130, r = 100;
+    const startDeg = -200, endDeg = 20;
+    const totalSweep = endDeg - startDeg;
+
+    document.getElementById('arc-track').setAttribute('d', arcPath(cx, cy, r, startDeg, endDeg));
+
+    const fillSweep = (Math.min(pct, 100) / 100) * totalSweep;
+    const pathEl = document.getElementById('arc-fill');
+    pathEl.setAttribute('d', arcPath(cx, cy, r, startDeg, endDeg));
+
+    const arcLen = r * totalSweep * Math.PI / 180;
+    const fillLen = r * fillSweep * Math.PI / 180;
+
+    pathEl.style.strokeDasharray = `${arcLen}`;
+    pathEl.style.strokeDashoffset = `${arcLen}`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      pathEl.style.strokeDashoffset = `${arcLen - fillLen}`;
+    }));
+
+    const tSweep = (thresh / 100) * totalSweep;
+    const tDeg = startDeg + tSweep;
+    const inner = polarToXY(cx, cy, r - 14, tDeg);
+    const outer = polarToXY(cx, cy, r + 14, tDeg);
+    document.getElementById('arc-threshold').setAttribute('d',
+      `M ${inner.x} ${inner.y} L ${outer.x} ${outer.y}`);
+
+    const lbl = polarToXY(cx, cy, r + 28, tDeg);
+    const lblEl = document.getElementById('arc-thresh-lbl');
+    lblEl.setAttribute('x', lbl.x);
+    lblEl.setAttribute('y', lbl.y);
+    lblEl.textContent = thresh + '%';
+  }
+
+  function animateNum(id, target, decimals, suffix) {
+    const el = document.getElementById(id);
+    const dur = 900, t0 = performance.now();
+    function step(now) {
+      const t = Math.min((now - t0) / dur, 1);
+      const ease = 1 - Math.pow(1 - t, 4);
+      el.textContent = (target * ease).toFixed(decimals) + suffix;
+      if (t < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function calculate() {
+    const total    = parseFloat(document.getElementById('total').value);
+    const attended = parseFloat(document.getElementById('attended').value);
+    const tIn = document.getElementById('total');
+    const aIn = document.getElementById('attended');
+    let err = false;
+    if (!total || total <= 0) { tIn.classList.add('error'); setTimeout(() => tIn.classList.remove('error'), 700); err = true; }
+    if (isNaN(attended) || attended < 0 || attended > total) { aIn.classList.add('error'); setTimeout(() => aIn.classList.remove('error'), 700); err = true; }
+    if (err) return;
+
+    const pct    = (attended / total) * 100;
+    const missed = total - attended;
+    const isSafe = pct >= threshold;
+    const isWarn = pct >= threshold - 8 && !isSafe;
+
+    const colorHex = isSafe ? '#00f5d4' : isWarn ? '#ffd60a' : '#ff6b9d';
+
+    const resEl = document.getElementById('results');
+    resEl.style.display = 'block';
+    resEl.style.animation = 'none';
+    requestAnimationFrame(() => { resEl.style.animation = ''; });
+    setTimeout(() => resEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+
+    // Score
+    document.getElementById('score-num').style.color = colorHex;
+    animateNum('score-num', pct, 1, '%');
+
+    // Verdict badge
+    const badgeEl = document.getElementById('verdict-badge');
+    badgeEl.style.borderColor = colorHex;
+    badgeEl.style.background  = colorHex + '18';
+    badgeEl.style.color       = colorHex;
+    document.getElementById('verdict-icon').textContent = isSafe ? '✓' : isWarn ? '⚠' : '✗';
+    document.getElementById('verdict-text').textContent = isSafe ? 'SAFE' : isWarn ? 'WARNING' : 'CRISIS';
+
+    const diff = Math.abs(pct - threshold).toFixed(1);
+    document.getElementById('gap-note').textContent = isSafe ? `+${diff}% above limit` : `${diff}% below limit`;
+
+    // Arc
+    document.getElementById('arc-fill').style.stroke = colorHex;
+    setupArc(pct, threshold);
+    const arcPct = document.getElementById('arc-pct');
+    arcPct.textContent = pct.toFixed(1) + '%';
+    arcPct.style.fill = colorHex;
+
+    // Stats
+    document.getElementById('s-total').textContent    = total;
+    document.getElementById('s-attended').textContent = attended;
+    document.getElementById('s-missed').textContent   = missed;
+
+    // Info panel
+    const panel = document.getElementById('info-panel');
+    panel.style.borderColor = colorHex;
+    panel.style.background  = colorHex + '0d';
+
+    if (isSafe) {
+      const canSkip = Math.floor(total * (1 - threshold / 100) - missed);
+      document.getElementById('info-title').innerHTML = `<span style="color:${colorHex}">🎉 You're in the clear!</span>`;
+      document.getElementById('info-body').innerHTML  = `You can still skip <span class="highlight-num" style="background:${colorHex}18;color:${colorHex}">${canSkip}</span> more class${canSkip !== 1 ? 'es' : ''} without breaching the <strong>${threshold}%</strong> threshold. Keep this buffer — life happens!`;
+      document.getElementById('tip-pill').innerHTML   = '💡 Attend consistently to stay safe all semester';
+    } else if (isWarn) {
+      const need = Math.ceil((threshold / 100 * total - attended) / (1 - threshold / 100));
+      document.getElementById('info-title').innerHTML = `<span style="color:${colorHex}">⚠️ Danger Zone!</span>`;
+      document.getElementById('info-body').innerHTML  = `You're cutting it close. Attend the next <span class="highlight-num" style="background:${colorHex}18;color:${colorHex}">${need}</span> class${need !== 1 ? 'es' : ''} without missing any to cross the <strong>${threshold}%</strong> line.`;
+      document.getElementById('tip-pill').innerHTML   = '⏰ Set calendar reminders for every class now';
+    } else {
+      const need = Math.ceil((threshold / 100 * total - attended) / (1 - threshold / 100));
+      document.getElementById('info-title').innerHTML = `<span style="color:${colorHex}">🚨 Attendance Crisis!</span>`;
+      document.getElementById('info-body').innerHTML  = `You need to attend <span class="highlight-num" style="background:${colorHex}18;color:${colorHex}">${need}</span> consecutive class${need !== 1 ? 'es' : ''} without a single absence to recover to <strong>${threshold}%</strong>. The clock is ticking.`;
+      document.getElementById('tip-pill').innerHTML   = '📢 Talk to your professor ASAP — honesty helps';
+    }
+  }
+
+  function resetAll() {
+    document.getElementById('total').value = '';
+    document.getElementById('attended').value = '';
+    document.getElementById('results').style.display = 'none';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') calculate(); });
+</script>
+</body>
+</html>
